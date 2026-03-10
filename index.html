@@ -1,0 +1,511 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>实验室试剂管理系统</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: #333;
+            min-height: 100vh;
+            padding: 20px;
+        }
+        .container { max-width: 1200px; margin: 0 auto; }
+        .header {
+            text-align: center;
+            color: white;
+            margin-bottom: 30px;
+        }
+        .header h1 { font-size: 28px; margin-bottom: 10px; }
+        .header p { opacity: 0.9; }
+        
+        .nav {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 20px;
+            flex-wrap: wrap;
+        }
+        .nav button {
+            background: white;
+            border: none;
+            padding: 12px 20px;
+            border-radius: 25px;
+            cursor: pointer;
+            font-size: 14px;
+            transition: all 0.3s;
+        }
+        .nav button.active, .nav button:hover {
+            background: #667eea;
+            color: white;
+        }
+        
+        .card {
+            background: white;
+            border-radius: 15px;
+            padding: 20px;
+            margin-bottom: 20px;
+            box-shadow: 0 5px 15px rgba(0,0,0,0.1);
+        }
+        
+        .form-group {
+            margin-bottom: 15px;
+        }
+        .form-group label {
+            display: block;
+            margin-bottom: 5px;
+            font-weight: 500;
+        }
+        .form-group input, .form-group select {
+            width: 100%;
+            padding: 10px;
+            border: 1px solid #ddd;
+            border-radius: 8px;
+            font-size: 14px;
+        }
+        
+        .btn {
+            background: #667eea;
+            color: white;
+            border: none;
+            padding: 12px 24px;
+            border-radius: 25px;
+            cursor: pointer;
+            font-size: 14px;
+            transition: all 0.3s;
+        }
+        .btn:hover { background: #764ba2; }
+        .btn-danger { background: #e53e3e; }
+        .btn-danger:hover { background: #c53030; }
+        
+        .reagent-list { display: grid; gap: 15px; }
+        .reagent-item {
+            background: #f8f9fa;
+            padding: 15px;
+            border-radius: 10px;
+            cursor: pointer;
+            transition: all 0.3s;
+            border-left: 4px solid #667eea;
+        }
+        .reagent-item.expired { border-left-color: #e53e3e; }
+        .reagent-item.warning { border-left-color: #ed8936; }
+        .reagent-item:hover {
+            transform: translateX(5px);
+            box-shadow: 0 3px 10px rgba(0,0,0,0.1);
+        }
+        
+        .stats-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 15px;
+        }
+        .stat-card {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 20px;
+            border-radius: 15px;
+            text-align: center;
+        }
+        .stat-card h3 { font-size: 32px; margin-bottom: 10px; }
+        .stat-card p { opacity: 0.9; }
+        .stat-card.warning { background: linear-gradient(135deg, #ed8936 0%, #dd6b20 100%); }
+        .stat-card.danger { background: linear-gradient(135deg, #e53e3e 0%, #c53030 100%); }
+        
+        .hidden { display: none; }
+        
+        .badge {
+            display: inline-block;
+            padding: 4px 12px;
+            border-radius: 12px;
+            font-size: 12px;
+            font-weight: 500;
+        }
+        .badge-danger { background: #fed7d7; color: #c53030; }
+        .badge-warning { background: #feebc8; color: #c05621; }
+        .badge-success { background: #c6f6d5; color: #276749; }
+        
+        @media (max-width: 768px) {
+            .nav { flex-direction: column; }
+            .nav button { width: 100%; }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>🧪 实验室试剂管理系统</h1>
+            <p>Laboratory Reagent Management System</p>
+        </div>
+        
+        <div class="nav">
+            <button class="active" onclick="showPage('inventory')">📦 试剂库存</button>
+            <button onclick="showPage('add')">➕ 添加试剂</button>
+            <button onclick="showPage('inbound')">📥 入库管理</button>
+            <button onclick="showPage('outbound')">📤 出库管理</button>
+            <button onclick="showPage('alerts')">⚠️ 预警提醒</button>
+            <button onclick="showPage('statistics')">📊 数据统计</button>
+        </div>
+        
+        <!-- 试剂库存页面 -->
+        <div id="inventory-page" class="page">
+            <div class="card">
+                <h2 style="margin-bottom: 20px;">📦 试剂库存列表</h2>
+                <div id="reagent-list" class="reagent-list"></div>
+            </div>
+        </div>
+        
+        <!-- 添加试剂页面 -->
+        <div id="add-page" class="page hidden">
+            <div class="card">
+                <h2 style="margin-bottom: 20px;">➕ 添加新试剂</h2>
+                <form onsubmit="addReagent(event)">
+                    <div class="form-group">
+                        <label>试剂名称 *</label>
+                        <input type="text" id="reagent-name" required>
+                    </div>
+                    <div class="form-group">
+                        <label>规格 *</label>
+                        <input type="text" id="reagent-spec" placeholder="如: 500ml" required>
+                    </div>
+                    <div class="form-group">
+                        <label>批号 *</label>
+                        <input type="text" id="reagent-batch" required>
+                    </div>
+                    <div class="form-group">
+                        <label>库存数量 *</label>
+                        <input type="number" id="reagent-quantity" min="0" required>
+                    </div>
+                    <div class="form-group">
+                        <label>单位</label>
+                        <select id="reagent-unit">
+                            <option value="瓶">瓶</option>
+                            <option value="盒">盒</option>
+                            <option value="支">支</option>
+                            <option value="袋">袋</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label>有效期 *</label>
+                        <input type="date" id="reagent-expiry" required>
+                    </div>
+                    <div class="form-group">
+                        <label>存放位置</label>
+                        <input type="text" id="reagent-location" placeholder="如: A区-1号柜-3层">
+                    </div>
+                    <div class="form-group">
+                        <label>供应商</label>
+                        <input type="text" id="reagent-supplier">
+                    </div>
+                    <div class="form-group">
+                        <label>备注</label>
+                        <input type="text" id="reagent-notes">
+                    </div>
+                    <button type="submit" class="btn">保存</button>
+                </form>
+            </div>
+        </div>
+        
+        <!-- 入库管理页面 -->
+        <div id="inbound-page" class="page hidden">
+            <div class="card">
+                <h2 style="margin-bottom: 20px;">📥 入库记录</h2>
+                <div id="inbound-list"></div>
+            </div>
+        </div>
+        
+        <!-- 出库管理页面 -->
+        <div id="outbound-page" class="page hidden">
+            <div class="card">
+                <h2 style="margin-bottom: 20px;">📤 出库记录</h2>
+                <div id="outbound-list"></div>
+            </div>
+        </div>
+        
+        <!-- 预警提醒页面 -->
+        <div id="alerts-page" class="page hidden">
+            <div class="card">
+                <h2 style="margin-bottom: 20px;">⚠️ 预警提醒</h2>
+                <div id="alerts-list"></div>
+            </div>
+        </div>
+        
+        <!-- 数据统计页面 -->
+        <div id="statistics-page" class="page hidden">
+            <div class="card">
+                <h2 style="margin-bottom: 20px;">📊 数据统计</h2>
+                <div class="stats-grid" id="stats-grid"></div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // 数据存储
+        let reagents = JSON.parse(localStorage.getItem('lab_reagents') || '[]');
+        let transactions = JSON.parse(localStorage.getItem('lab_transactions') || '[]');
+        
+        // 页面切换
+        function showPage(page) {
+            document.querySelectorAll('.page').forEach(p => p.classList.add('hidden'));
+            document.getElementById(page + '-page').classList.remove('hidden');
+            document.querySelectorAll('.nav button').forEach(b => b.classList.remove('active'));
+            event.target.classList.add('active');
+            
+            if (page === 'inventory') loadReagents();
+            if (page === 'alerts') loadAlerts();
+            if (page === 'statistics') loadStatistics();
+            if (page === 'inbound') loadInbound();
+            if (page === 'outbound') loadOutbound();
+        }
+        
+        // 添加试剂
+        function addReagent(e) {
+            e.preventDefault();
+            const reagent = {
+                id: Date.now(),
+                name: document.getElementById('reagent-name').value,
+                spec: document.getElementById('reagent-spec').value,
+                batch: document.getElementById('reagent-batch').value,
+                quantity: parseInt(document.getElementById('reagent-quantity').value),
+                unit: document.getElementById('reagent-unit').value,
+                expiry: document.getElementById('reagent-expiry').value,
+                location: document.getElementById('reagent-location').value,
+                supplier: document.getElementById('reagent-supplier').value,
+                notes: document.getElementById('reagent-notes').value,
+                createdAt: new Date().toISOString()
+            };
+            
+            reagents.push(reagent);
+            localStorage.setItem('lab_reagents', JSON.stringify(reagents));
+            
+            // 记录入库
+            const transaction = {
+                id: Date.now(),
+                type: 'inbound',
+                reagentId: reagent.id,
+                reagentName: reagent.name,
+                quantity: reagent.quantity,
+                batch: reagent.batch,
+                date: new Date().toISOString()
+            };
+            transactions.push(transaction);
+            localStorage.setItem('lab_transactions', JSON.stringify(transactions));
+            
+            e.target.reset();
+            showPage('inventory');
+            document.querySelector('.nav button').click();
+        }
+        
+        // 加载试剂列表
+        function loadReagents() {
+            const list = document.getElementById('reagent-list');
+            if (reagents.length === 0) {
+                list.innerHTML = '<p style="text-align: center; color: #999; padding: 40px;">暂无试剂数据，点击"添加试剂"开始管理</p>';
+                return;
+            }
+            
+            const today = new Date();
+            list.innerHTML = reagents.map(r => {
+                const expiry = new Date(r.expiry);
+                const daysLeft = Math.ceil((expiry - today) / (1000 * 60 * 60 * 24));
+                let status = '';
+                let statusClass = '';
+                let itemClass = '';
+                
+                if (daysLeft < 0) {
+                    status = '<span class="badge badge-danger">已过期</span>';
+                    itemClass = 'expired';
+                } else if (daysLeft <= 30) {
+                    status = '<span class="badge badge-warning">即将过期</span>';
+                    itemClass = 'warning';
+                } else {
+                    status = '<span class="badge badge-success">正常</span>';
+                }
+                
+                return `
+                    <div class="reagent-item ${itemClass}" onclick="viewReagent(${r.id})">
+                        <div style="display: flex; justify-content: space-between; align-items: center;">
+                            <div style="flex: 1;">
+                                <h3 style="margin-bottom: 5px;">${r.name} ${status}</h3>
+                                <p style="color: #666; font-size: 14px;">
+                                    规格: ${r.spec} | 批号: ${r.batch} | 库存: ${r.quantity}${r.unit}
+                                </p>
+                                <p style="color: #999; font-size: 12px;">
+                                    有效期: ${r.expiry} | 位置: ${r.location || '未设置'}
+                                </p>
+                            </div>
+                            <div style="display: flex; gap: 10px;">
+                                <button class="btn" style="padding: 8px 16px; font-size: 12px;" onclick="outbound(${r.id}, event)">出库</button>
+                                <button class="btn btn-danger" style="padding: 8px 16px; font-size: 12px;" onclick="deleteReagent(${r.id}, event)">删除</button>
+                            </div>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+        
+        // 出库
+        function outbound(id, e) {
+            e.stopPropagation();
+            const quantity = prompt('请输入出库数量:');
+            if (quantity && !isNaN(quantity)) {
+                const reagent = reagents.find(r => r.id === id);
+                if (reagent.quantity >= parseInt(quantity)) {
+                    reagent.quantity -= parseInt(quantity);
+                    localStorage.setItem('lab_reagents', JSON.stringify(reagents));
+                    
+                    // 记录出库
+                    const transaction = {
+                        id: Date.now(),
+                        type: 'outbound',
+                        reagentId: id,
+                        reagentName: reagent.name,
+                        quantity: parseInt(quantity),
+                        date: new Date().toISOString()
+                    };
+                    transactions.push(transaction);
+                    localStorage.setItem('lab_transactions', JSON.stringify(transactions));
+                    
+                    loadReagents();
+                } else {
+                    alert('库存不足！');
+                }
+            }
+        }
+        
+        // 删除试剂
+        function deleteReagent(id, e) {
+            e.stopPropagation();
+            if (confirm('确定要删除这个试剂吗？')) {
+                reagents = reagents.filter(r => r.id !== id);
+                localStorage.setItem('lab_reagents', JSON.stringify(reagents));
+                loadReagents();
+            }
+        }
+        
+        // 加载预警
+        function loadAlerts() {
+            const list = document.getElementById('alerts-list');
+            const today = new Date();
+            const alerts = [];
+            
+            reagents.forEach(r => {
+                const expiry = new Date(r.expiry);
+                const daysLeft = Math.ceil((expiry - today) / (1000 * 60 * 60 * 24));
+                
+                if (daysLeft < 0) {
+                    alerts.push({
+                        type: 'danger',
+                        title: `${r.name} 已过期`,
+                        message: `批号: ${r.batch}, 过期日期: ${r.expiry}`
+                    });
+                } else if (daysLeft <= 30) {
+                    alerts.push({
+                        type: 'warning',
+                        title: `${r.name} 即将过期`,
+                        message: `批号: ${r.batch}, 剩余 ${daysLeft} 天`
+                    });
+                }
+                
+                if (r.quantity < 5) {
+                    alerts.push({
+                        type: 'warning',
+                        title: `${r.name} 库存不足`,
+                        message: `当前库存: ${r.quantity}${r.unit}`
+                    });
+                }
+            });
+            
+            if (alerts.length === 0) {
+                list.innerHTML = '<p style="text-align: center; color: #48bb78; padding: 40px;">✅ 暂无预警</p>';
+                return;
+            }
+            
+            list.innerHTML = alerts.map(a => `
+                <div class="reagent-item ${a.type === 'danger' ? 'expired' : 'warning'}">
+                    <h3 style="margin-bottom: 5px; color: ${a.type === 'danger' ? '#e53e3e' : '#ed8936'}">
+                        ${a.type === 'danger' ? '🚨' : '⚠️'} ${a.title}
+                    </h3>
+                    <p style="color: #666; font-size: 14px;">${a.message}</p>
+                </div>
+            `).join('');
+        }
+        
+        // 加载统计
+        function loadStatistics() {
+            const grid = document.getElementById('stats-grid');
+            const today = new Date();
+            let expired = 0, expiring = 0, lowStock = 0;
+            
+            reagents.forEach(r => {
+                const expiry = new Date(r.expiry);
+                const daysLeft = Math.ceil((expiry - today) / (1000 * 60 * 60 * 24));
+                if (daysLeft < 0) expired++;
+                else if (daysLeft <= 30) expiring++;
+                if (r.quantity < 5) lowStock++;
+            });
+            
+            grid.innerHTML = `
+                <div class="stat-card">
+                    <h3>${reagents.length}</h3>
+                    <p>试剂总数</p>
+                </div>
+                <div class="stat-card ${expired > 0 ? 'danger' : ''}">
+                    <h3>${expired}</h3>
+                    <p>已过期</p>
+                </div>
+                <div class="stat-card ${expiring > 0 ? 'warning' : ''}">
+                    <h3>${expiring}</h3>
+                    <p>即将过期</p>
+                </div>
+                <div class="stat-card ${lowStock > 0 ? 'warning' : ''}">
+                    <h3>${lowStock}</h3>
+                    <p>库存不足</p>
+                </div>
+            `;
+        }
+        
+        // 加载入库记录
+        function loadInbound() {
+            const list = document.getElementById('inbound-list');
+            const inboundRecords = transactions.filter(t => t.type === 'inbound');
+            
+            if (inboundRecords.length === 0) {
+                list.innerHTML = '<p style="text-align: center; color: #999; padding: 40px;">暂无入库记录</p>';
+                return;
+            }
+            
+            list.innerHTML = inboundRecords.reverse().map(t => `
+                <div class="reagent-item">
+                    <h3 style="margin-bottom: 5px;">${t.reagentName}</h3>
+                    <p style="color: #666; font-size: 14px;">数量: ${t.quantity} | 批号: ${t.batch}</p>
+                    <p style="color: #999; font-size: 12px;">${new Date(t.date).toLocaleString('zh-CN')}</p>
+                </div>
+            `).join('');
+        }
+        
+        // 加载出库记录
+        function loadOutbound() {
+            const list = document.getElementById('outbound-list');
+            const outboundRecords = transactions.filter(t => t.type === 'outbound');
+            
+            if (outboundRecords.length === 0) {
+                list.innerHTML = '<p style="text-align: center; color: #999; padding: 40px;">暂无出库记录</p>';
+                return;
+            }
+            
+            list.innerHTML = outboundRecords.reverse().map(t => `
+                <div class="reagent-item">
+                    <h3 style="margin-bottom: 5px;">${t.reagentName}</h3>
+                    <p style="color: #666; font-size: 14px;">出库数量: ${t.quantity}</p>
+                    <p style="color: #999; font-size: 12px;">${new Date(t.date).toLocaleString('zh-CN')}</p>
+                </div>
+            `).join('');
+        }
+        
+        // 初始化
+        loadReagents();
+    </script>
+</body>
+</html>
